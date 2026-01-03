@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>삼각형의 평행이동과 대칭이동</title>
+  <style>
+    :root { --w: 620px; }
+    body { font-family: system-ui, sans-serif; margin: 24px; line-height: 1.4; }
+    h1 { margin: 0 0 12px; font-size: 20px; }
+    .wrap { display: grid; grid-template-columns: 1fr; gap: 14px; max-width: var(--w); }
+    .card { border: 1px solid #ddd; border-radius: 14px; padding: 14px; }
+    .top { display: grid; gap: 10px; }
+
+    /* 버튼 줄바꿈 방지 */
+    .btn {
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border: 1px solid #ccc;
+      border-radius: 12px;
+      background: #fff;
+      cursor: pointer;
+      user-select: none;
+    }
+    .btn:hover { background: #f6f6f6; }
+    .btn:active { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    /* 첫 줄 3개: 아래 버튼들과 양끝 맞추기 */
+    .row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .row3 .btn { width: 100%; }
+
+    /* 아래 세 개는 각각 한 줄 */
+    .col { display: grid; gap: 10px; }
+    .col .btn { width: 100%; }
+
+    .resetRow { display: flex; justify-content: flex-end; margin-top: 4px; }
+    .resetRow .btn { padding: 10px 14px; }
+
+    .label { color: #444; font-size: 13px; margin-top: 4px; }
+    .out {
+      font-variant-numeric: tabular-nums;
+      font-size: 18px;
+      padding: 10px 12px;
+      border: 1px dashed #bbb;
+      border-radius: 12px;
+      min-height: 26px;
+      display: flex;
+      align-items: center;
+      white-space: nowrap;
+      overflow-x: auto;
+    }
+    .calcOut { display: grid; gap: 6px; white-space: normal; }
+    .calcLine { font-size: 18px; }
+    .calcLine.small { font-size: 15px; color: #444; }
+    .hint { color: #444; font-size: 13px; }
+
+    svg { width: 100%; height: auto; display: block; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card top">
+      <h1>삼각형의 평행이동과 대칭이동</h1>
+
+      <div class="row3">
+        <button class="btn" id="stopBtn">정지 ⓪</button>
+        <button class="btn" id="rot1Btn">1칸 회전(시계) ①</button>
+        <button class="btn" id="rot2Btn">2칸 회전(시계) ②</button>
+      </div>
+
+      <div class="col">
+        <button class="btn" id="refLBtn">l 에 대한 선대칭이동 ③</button>
+        <button class="btn" id="refMBtn">m 에 대한 선대칭이동 ④</button>
+        <button class="btn" id="refNBtn">n 에 대한 선대칭이동 ⑤</button>
+      </div>
+
+      <div class="resetRow">
+        <button class="btn" id="resetBtn">리셋</button>
+      </div>
+
+      <div class="label">입력</div>
+      <div class="out" id="opsOut"></div>
+
+      <div class="label">계산</div>
+      <div class="out calcOut" id="calcOut"></div>
+
+      <div class="hint">
+        여기서 “A * B”는 <b>A를 먼저 적용</b>하고 그 다음 <b>B를 적용</b>하는 뜻으로 계산됩니다.
+      </div>
+    </div>
+
+    <div class="card">
+      <svg viewBox="0 0 620 440" aria-label="D3 fixed axes">
+        <g id="stage" transform="translate(310 230)">
+          <!-- 고정된 대칭축 레이어(삼각형이 움직여도 고정) -->
+          <g id="axesLayer">
+            <!-- 축 길이 -->
+            <!-- l: 수직축 -->
+            <line x1="0" y1="-155" x2="0" y2="190"
+                  stroke="black" stroke-width="2" stroke-dasharray="6 6" opacity="0.22"/>
+            <text x="0" y="205" text-anchor="middle" dominant-baseline="middle"
+                  font-size="18" font-style="italic" opacity="0.7">l</text>
+
+            <!-- m: 30도 방향 축 (오른쪽 아래 꼭짓점 방향) -->
+            <line x1="-164.545" y1="-95" x2="131.545" y2="75.954"
+                  stroke="black" stroke-width="2" stroke-dasharray="6 6" opacity="0.22"/>
+            <text x="-176.5" y="-102" text-anchor="middle" dominant-baseline="middle"
+                  font-size="18" font-style="italic" opacity="0.7">m</text>
+
+            <!-- n: 150도 방향 축 (왼쪽 아래 꼭짓점 방향) -->
+            <line x1="164.545" y1="-95" x2="-131.545" y2="75.954"
+                  stroke="black" stroke-width="2" stroke-dasharray="6 6" opacity="0.22"/>
+            <text x="176.5" y="-102" text-anchor="middle" dominant-baseline="middle"
+                  font-size="18" font-style="italic" opacity="0.7">n</text>
+          </g>
+
+          <!-- 기하 레이어(삼각형)는 변환을 받음 -->
+          <g id="geomGroup">
+            <!-- 정삼각형: 꼭짓점은 시계방향 1(위),2(오른쪽아래),3(왼쪽아래) -->
+            <polygon points="0,-150  129.9038,75  -129.9038,75"
+                     fill="none" stroke="black" stroke-width="4" />
+          </g>
+
+          <!-- 라벨 레이어: 변환을 직접 받지 않고, 꼭짓점 위치를 따라가되 글자는 항상 정방향 -->
+          <g id="labelLayer" pointer-events="none">
+            <text id="L1" text-anchor="middle" dominant-baseline="middle" font-size="22">1</text>
+            <text id="L2" text-anchor="middle" dominant-baseline="middle" font-size="22">2</text>
+            <text id="L3" text-anchor="middle" dominant-baseline="middle" font-size="22">3</text>
+          </g>
+        </g>
+      </svg>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // 0) 유틸: 2x2 행렬(평행이동 없음, 원점 기준)
+    //    SVG matrix(a b c d 0 0):
+    //      x' = a x + c y
+    //      y' = b x + d y
+    // =========================================================
+    function mul(M, N) {
+      return {
+        a: M.a * N.a + M.c * N.b,
+        b: M.b * N.a + M.d * N.b,
+        c: M.a * N.c + M.c * N.d,
+        d: M.b * N.c + M.d * N.d,
+      };
+    }
+    function degToRad(deg) { return deg * Math.PI / 180; }
+
+    // 화면 좌표(y-down)에서 +deg는 "시계방향 회전"이 됩니다.
+    function rotMatrix(deg) {
+      const t = degToRad(deg);
+      const cos = Math.cos(t);
+      const sin = Math.sin(t);
+      return { a: cos, b: sin, c: -sin, d: cos };
+    }
+    function scaleYMatrix(s) { return { a: 1, b: 0, c: 0, d: s }; }
+
+    // 축 각도 theta(도)인 직선(원점 통과)에 대한 반사
+    // reflect = R(theta) * scaleY(-1) * R(-theta)
+    function reflectMatrix(thetaDeg) {
+      return mul(rotMatrix(thetaDeg), mul(scaleYMatrix(-1), rotMatrix(-thetaDeg)));
+    }
+
+    function transformPoint(M, p) {
+      return { x: M.a * p.x + M.c * p.y, y: M.b * p.x + M.d * p.y };
+    }
+    function normalize(v) {
+      const len = Math.hypot(v.x, v.y);
+      if (len < 1e-9) return { x: 0, y: -1 };
+      return { x: v.x / len, y: v.y / len };
+    }
+
+    // 부동소수점 스냅(정확히 6개 원소만 오가게)
+    const SQRT3_OVER_2 = Math.sqrt(3) / 2;
+    const SNAP = [-1, -SQRT3_OVER_2, -0.5, 0, 0.5, SQRT3_OVER_2, 1];
+    function snapVal(x) {
+      // -0 정리
+      if (Math.abs(x) < 1e-12) x = 0;
+      for (const v of SNAP) if (Math.abs(x - v) < 1e-10) return v;
+      return x;
+    }
+    function snapMatrix(M) {
+      return { a: snapVal(M.a), b: snapVal(M.b), c: snapVal(M.c), d: snapVal(M.d) };
+    }
+    function keyOf(M) {
+      const m = snapMatrix(M);
+      return `${m.a},${m.b},${m.c},${m.d}`;
+    }
+
+    // =========================================================
+    // 1) 고정된 원소 정의 (의미가 절대 바뀌지 않음)
+    //    ③/④/⑤는 "라벨 위치"가 아니라 "고정 축 l/m/n"에 대한 반사
+    // =========================================================
+    const I = { a: 1, b: 0, c: 0, d: 1 };
+
+    // 고정 축 각도(도): l=90(수직), m=30(우하), n=150(좌하)
+    const AX = { l: 90, m: 30, n: 150 };
+
+    const ELM_IDS = ["e", "r", "r2", "l", "m", "n"];
+
+    const MAT = {
+      e:  I,
+      r:  rotMatrix(120),     // ①: 시계방향 120
+      r2: rotMatrix(240),     // ②: 시계방향 240
+      l:  reflectMatrix(AX.l),// ③: l축 반사
+      m:  reflectMatrix(AX.m),// ④: m축 반사
+      n:  reflectMatrix(AX.n) // ⑤: n축 반사
+    };
+
+    const ID_TO_SYM = { e:"⓪", r:"①", r2:"②", l:"③", m:"④", n:"⑤" };
+
+    // 행렬->원소 id 매칭(스냅 key 사용)
+    const KEY_TO_ID = {};
+    for (const id of ELM_IDS) KEY_TO_ID[keyOf(MAT[id])] = id;
+
+    // =========================================================
+    // 2) “수업용 *” 곱셈표 만들기
+    //    정의: (A * B) = "A를 먼저 적용"한 다음 "B를 적용"
+    //    => 행렬로는  MAT[B] * MAT[A]
+    //    누적 갱신: result = result * op
+    // =========================================================
+    const MUL_STAR = {};
+    for (const a of ELM_IDS) {
+      MUL_STAR[a] = {};
+      for (const b of ELM_IDS) {
+        const C = mul(MAT[b], MAT[a]);          // b∘a
+        const id = KEY_TO_ID[keyOf(C)];
+        MUL_STAR[a][b] = id;
+      }
+    }
+
+    // =========================================================
+    // 3) SVG 요소/라벨 추적(라벨은 항상 정방향)
+    // =========================================================
+    const geomGroup = document.getElementById("geomGroup");
+    const L1 = document.getElementById("L1");
+    const L2 = document.getElementById("L2");
+    const L3 = document.getElementById("L3");
+
+    // 꼭짓점(로컬): 1(위),2(우하),3(좌하) — “시계방향 1,2,3”
+    const V = {
+      1: { x: 0, y: -150 },
+      2: { x: 129.9038, y: 75 },
+      3: { x: -129.9038, y: 75 },
+    };
+    const LABEL_OFFSET = 22;
+
+    function setGeomMatrix(M) {
+      const m = snapMatrix(M);
+      geomGroup.setAttribute("transform", `matrix(${m.a} ${m.b} ${m.c} ${m.d} 0 0)`);
+    }
+    function updateLabels(M) {
+      const p1 = transformPoint(M, V[1]);
+      const p2 = transformPoint(M, V[2]);
+      const p3 = transformPoint(M, V[3]);
+
+      const d1 = normalize(p1);
+      const d2 = normalize(p2);
+      const d3 = normalize(p3);
+
+      L1.setAttribute("x", (p1.x + d1.x * LABEL_OFFSET).toFixed(3));
+      L1.setAttribute("y", (p1.y + d1.y * LABEL_OFFSET).toFixed(3));
+
+      L2.setAttribute("x", (p2.x + d2.x * LABEL_OFFSET).toFixed(3));
+      L2.setAttribute("y", (p2.y + d2.y * LABEL_OFFSET).toFixed(3));
+
+      L3.setAttribute("x", (p3.x + d3.x * LABEL_OFFSET).toFixed(3));
+      L3.setAttribute("y", (p3.y + d3.y * LABEL_OFFSET).toFixed(3));
+    }
+
+    // =========================================================
+    // 4) 애니메이션(항상 "월드 축" 기준: A <- op * A)
+    //    => 반사 후에도 회전은 항상 시계방향으로 보임(요구사항)
+    // =========================================================
+    let A = { ...I };         // 현재 누적 변환(행렬)
+    let busy = false;
+    let animToken = 0;
+
+    function easeInOutCubic(t) {
+      return t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3)/2;
+    }
+
+    function animate(durationMs, computeM, finalM, done) {
+      const start = performance.now();
+      const token = ++animToken;
+
+      function frame(now) {
+        if (token !== animToken) return;
+        const t = Math.min(1, (now - start) / durationMs);
+        const e = easeInOutCubic(t);
+
+        const M = computeM(e);
+        setGeomMatrix(M);
+        updateLabels(M);
+
+        if (t < 1) requestAnimationFrame(frame);
+        else {
+          A = snapMatrix(finalM);
+          setGeomMatrix(A);
+          updateLabels(A);
+          done();
+        }
+      }
+      requestAnimationFrame(frame);
+    }
+
+    // =========================================================
+    // 5) 출력(기호열 + 계산)
+    // =========================================================
+    const opsOut = document.getElementById("opsOut");
+    const calcOut = document.getElementById("calcOut");
+
+    let opsSyms = [];     // 누른 기호열
+    let gResult = "e";    // 계산 결과(원소 id)
+
+    function renderInitial() {
+      opsOut.textContent = "";
+      calcOut.innerHTML = `
+        <div class="calcLine">현재 결과: ${ID_TO_SYM[gResult]}</div>
+      `;
+    }
+
+    function renderOutputs(prevId, opId, newId) {
+      const opSym = ID_TO_SYM[opId];
+      const prevSym = ID_TO_SYM[prevId];
+      const newSym  = ID_TO_SYM[newId];
+
+      opsOut.textContent = opsSyms.join("﹡");
+
+      const stepLine = `${prevSym} * ${opSym} = ${newSym}`;
+      const fullLine = `${opsSyms.join(" * ")} = ${newSym}`;
+      const nowLine  = `현재 결과: ${newSym}`;
+
+      calcOut.innerHTML = `
+        <div class="calcLine">${stepLine}</div>
+        <div class="calcLine small">${fullLine}</div>
+        <div class="calcLine small">${nowLine}</div>
+      `;
+    }
+
+    // =========================================================
+    // 6) 버튼 동작: 고정 의미
+    //    - 정지: e
+    //    - 회전: r, r2 (항상 시계방향)
+    //    - 반사: l, m, n (고정 축)
+    // =========================================================
+    const stopBtn  = document.getElementById("stopBtn");
+    const rot1Btn  = document.getElementById("rot1Btn");
+    const rot2Btn  = document.getElementById("rot2Btn");
+    const refLBtn  = document.getElementById("refLBtn");
+    const refMBtn  = document.getElementById("refMBtn");
+    const refNBtn  = document.getElementById("refNBtn");
+    const resetBtn = document.getElementById("resetBtn");
+
+    const OP_BTNS = [stopBtn, rot1Btn, rot2Btn, refLBtn, refMBtn, refNBtn];
+
+    function setControlsEnabled(enabled) {
+      for (const b of OP_BTNS) b.disabled = !enabled;
+      resetBtn.disabled = false;
+    }
+
+    function applyOp(opId) {
+      if (busy) return;
+      busy = true;
+      setControlsEnabled(false);
+
+      // (1) 출력/계산 갱신
+      const prevId = gResult;
+      const newId = MUL_STAR[gResult][opId];
+      gResult = newId;
+
+      opsSyms.push(ID_TO_SYM[opId]);
+      renderOutputs(prevId, opId, newId);
+
+      // (2) 기하 변환 갱신(월드축 기준: A <- MAT[op] * A)
+      const A0 = { ...A };
+      const G = MAT[opId];
+      const final = mul(G, A0);
+
+      // 정지(e): 모션 없이 종료
+      if (opId === "e") {
+        A = snapMatrix(final); // 사실상 동일
+        setGeomMatrix(A);
+        updateLabels(A);
+        busy = false;
+        setControlsEnabled(true);
+        return;
+      }
+
+      // 회전 모션: 항상 시계방향(+deg)
+      if (opId === "r" || opId === "r2") {
+        const deg = (opId === "r") ? 120 : 240;
+        animate(
+          520,
+          (e) => mul(rotMatrix(e * deg), A0),
+          final,
+          () => { busy = false; setControlsEnabled(true); }
+        );
+        return;
+      }
+
+      // 반사 모션: 축(theta) 기준으로 "뒤집힘" 느낌
+      if (opId === "l" || opId === "m" || opId === "n") {
+        const theta = AX[opId]; // 90/30/150
+        animate(
+          620,
+          (e) => {
+            const s = 1 - 2 * e; // 1 -> -1
+            const F = mul(rotMatrix(theta), mul(scaleYMatrix(s), rotMatrix(-theta)));
+            return mul(F, A0);   // 월드축 반사이므로 왼쪽곱
+          },
+          final,
+          () => { busy = false; setControlsEnabled(true); }
+        );
+        return;
+      }
+
+      // fallback
+      A = snapMatrix(final);
+      setGeomMatrix(A);
+      updateLabels(A);
+      busy = false;
+      setControlsEnabled(true);
+    }
+
+    stopBtn.addEventListener("click", () => applyOp("e"));
+    rot1Btn.addEventListener("click", () => applyOp("r"));
+    rot2Btn.addEventListener("click", () => applyOp("r2"));
+    refLBtn.addEventListener("click", () => applyOp("l"));
+    refMBtn.addEventListener("click", () => applyOp("m"));
+    refNBtn.addEventListener("click", () => applyOp("n"));
+
+    resetBtn.addEventListener("click", () => {
+      animToken++;   // 진행 중 애니메이션 취소
+      busy = false;
+      setControlsEnabled(true);
+
+      opsSyms = [];
+      gResult = "e";
+      A = { ...I };
+
+      setGeomMatrix(A);
+      updateLabels(A);
+      renderInitial();
+    });
+
+    // 초기화
+    setGeomMatrix(A);
+    updateLabels(A);
+    renderInitial();
+    setControlsEnabled(true);
+  </script>
+</body>
+</html>
